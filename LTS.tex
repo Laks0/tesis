@@ -1,0 +1,50 @@
+\section{Verificación de propiedades LTL sobre LTSs}
+
+\subsection{Sistemas de transiciones etiquetadas}
+
+En MTSA, el comportamiento de un sistema se modela mediante sistemas de transiciones etiquetadas (\textit{Labelled Transition Systems}, LTS) \citep{keller}. Un LTS es una tupla $M = (S, A, \Delta, s_0)$ donde:
+
+\begin{itemize}
+	\item $S$ es un conjunto finito de estados,
+	\item $A$ es un conjunto de acciones (el alfabeto de $M$),
+	\item $\Delta \subseteq S \times A \times S$ es una relación de transición, y
+	\item $s_0 \in S$ es el estado inicial.
+\end{itemize}
+
+Escribimos $s \xrightarrow{a} s'$ cuando $(s, a, s') \in \Delta$. Una ejecución de $M$ es una secuencia $s_0 \xrightarrow{a_0} s_1 \xrightarrow{a_1} s_2 \xrightarrow{a_2} \dots$ que comienza en el estado inicial y respeta la relación de transición, y su traza es la secuencia de acciones $a_0 a_1 a_2 \dots$ que la etiqueta. Los LTSs son un modelo basado en eventos: lo observable de un sistema no son los valores de sus variables sino las acciones que realiza a lo largo del tiempo.
+
+Los sistemas complejos se describen en MTSA de manera composicional, especificando cada componente como un LTS (mediante el lenguaje FSP \citep{ltsa}) y combinándolos con el operador de composición paralela $\parallel$. En $M_1 \parallel M_2$ las acciones compartidas por ambos alfabetos deben ejecutarse de forma sincronizada, mientras que las demás se intercalan libremente. El resultado de la composición es nuevamente un LTS, por lo que todas las técnicas de análisis se aplican de la misma forma a componentes individuales y a sistemas completos.
+
+\subsection{Fluents: proposiciones sobre eventos}
+
+La semántica de LTL presentada en la sección anterior se define sobre trazas de valuaciones de proposiciones, mientras que un LTS produce trazas de acciones. Para cerrar esta brecha, MTSA (heredándolo de LTSA) utiliza \textit{fluents} \citep{fluents}: proposiciones cuyo valor de verdad está determinado por las acciones que ocurrieron hasta el momento. Un fluent se define como
+\[
+	Fl \equiv \fluent{I_{Fl}}{T_{Fl}}{B_{Fl}}
+\]
+donde $I_{Fl}, T_{Fl} \subseteq A$ son dos conjuntos disjuntos de acciones, llamadas iniciadoras y terminadoras respectivamente, y $B_{Fl} \in \{\top, \bot\}$ es su valor inicial. Un fluent se vuelve verdadero cuando ocurre una acción de $I_{Fl}$, se vuelve falso cuando ocurre una de $T_{Fl}$, y conserva su valor ante cualquier otra acción. Además, cada acción $a$ define implícitamente un fluent $\fluent{\{a\}}{A \setminus \{a\}}{\bot}$, que es verdadero exactamente en el instante inmediatamente posterior a que ocurre $a$; esto permite mencionar acciones directamente en las fórmulas.
+
+De esta manera, si las proposiciones atómicas $AP$ son fluents, cada traza $a_0 a_1 a_2 \dots$ de un LTS induce una traza de valuaciones $\pi = \pi^0 \pi^1 \pi^2 \dots$, donde $\pi^i$ es el conjunto de fluents verdaderos luego de ocurrida la acción $a_i$. Decimos que un LTS $M$ satisface una fórmula $\varphi$, y escribimos $M \models \varphi$, si toda traza infinita de $M$ induce una traza que satisface $\varphi$.
+
+Por ejemplo, en un sistema con acciones $\mathit{request}$ y $\mathit{grant}$, el fluent $\mathit{Pending} \equiv \fluent{\{\mathit{request}\}}{\{\mathit{grant}\}}{\bot}$ es verdadero mientras haya un pedido sin atender, y la propiedad $\G(\mathit{request} \rightarrow \F \mathit{grant})$ expresa que todo pedido es eventualmente concedido.
+
+\subsection{Verificación mediante autómatas}
+
+MTSA verifica propiedades LTL siguiendo el enfoque clásico basado en autómatas \citep{vardiWolper}. La idea central es que, en lugar de comprobar que todas las trazas del sistema satisfacen $\varphi$, se busca una traza que satisfaga $\neg\varphi$: el sistema cumple la propiedad si y solo si tal traza no existe. Como las trazas son infinitas, se utilizan autómatas de Büchi, que son autómatas finitos sobre palabras infinitas que aceptan una palabra si alguna de sus ejecuciones visita infinitas veces algún estado de aceptación.
+
+A grandes rasgos, dada una propiedad $\varphi$ y un modelo $M$, la verificación procede en los siguientes pasos:
+
+\begin{enumerate}
+	\item \textbf{Negación.} Se construye la fórmula $\neg\varphi$ y se la lleva a forma normal negada, como se describió en la sección anterior.
+
+	\item \textbf{Traducción a autómata.} Se construye un autómata de Büchi $B_{\neg\varphi}$ que acepta exactamente las trazas que satisfacen $\neg\varphi$, es decir, aquellas que violan la propiedad. Este paso es el que concentra la complejidad del proceso, ya que en el peor caso el autómata resultante es exponencial en el tamaño de la fórmula. No entramos aquí en los algoritmos que realizan esta traducción.
+
+	\item \textbf{Representación como LTS.} El autómata $B_{\neg\varphi}$ se representa como un LTS cuyas transiciones están etiquetadas con las acciones del modelo y en el que algunos estados están marcados como de aceptación. Las transiciones del autómata quedan condicionadas por los valores de los fluents, que a su vez se actualizan con cada acción ejecutada.
+
+	\item \textbf{Composición.} Se compone en paralelo el autómata con el modelo, obteniendo $M \parallel B_{\neg\varphi}$. Como el autómata se sincroniza con todas las acciones del modelo, las ejecuciones infinitas del producto que visitan infinitas veces estados de aceptación corresponden exactamente a las trazas de $M$ que violan $\varphi$.
+
+	\item \textbf{Búsqueda de ciclos de aceptación.} Se busca en el producto un ciclo alcanzable desde el estado inicial que contenga algún estado de aceptación. Al ser un grafo finito, esto puede resolverse con un análisis de componentes fuertemente conexas o búsquedas en profundidad anidadas, en tiempo lineal en el tamaño del producto.
+\end{enumerate}
+
+Si no existe un ciclo de aceptación alcanzable, ninguna traza de $M$ satisface $\neg\varphi$ y por lo tanto $M \models \varphi$. En caso contrario, el ciclo encontrado junto con el camino que lleva hasta él determina un contraejemplo con forma de lazo, $u \cdot v^\omega$: una secuencia finita de acciones $u$ seguida de una secuencia $v$ que se repite infinitamente. MTSA muestra este contraejemplo al usuario como una traza de acciones, junto con la evolución de los valores de los fluents, lo que permite entender por qué el modelo viola la propiedad.
+
+Dado que el producto $M \parallel B_{\neg\varphi}$ puede tener hasta $|M| \cdot |B_{\neg\varphi}|$ estados, el costo de la verificación depende fuertemente del tamaño del autómata generado a partir de la fórmula. Por este motivo, el lenguaje de fórmulas que se acepta y el algoritmo utilizado para traducirlas a autómatas tienen un impacto directo tanto en la expresividad como en la eficiencia del model checking en MTSA.

@@ -2,8 +2,10 @@
 
 \usepackage{amsmath}
 \usepackage{amssymb}
+\usepackage{amsthm}
 \usepackage{txfonts}
 \usepackage{graphicx}
+\usepackage{subcaption}
 \usepackage[utf8]{inputenc}
 \usepackage[spanish]{babel}
 \usepackage[left=3cm,right=3cm,bottom=3.5cm,top=3.5cm]{geometry}
@@ -11,7 +13,10 @@
 \usepackage{hyperref}
 \usepackage{doi}
 \usepackage{listings}
-\bibliographystyle{plainnat}
+\bibliographystyle{plainnat-es}
+
+\theoremstyle{definition}
+\newtheorem{definition}{Definición}[chapter]
 
 \newcommand{\until}{\text{ }\mathcal{U}\text{ }}
 \newcommand{\release}{\text{ }\mathcal{R}\text{ }}
@@ -28,6 +33,9 @@
 
 \newcommand{\G}{\square}
 \renewcommand{\H}{\blacksquare}
+
+% Definición de fluent: \fluent{iniciadoras}{terminadoras}{valor inicial}
+\newcommand{\fluent}[3]{\langle #1, #2 \rangle \text{ inicialmente } #3}
 
 \begin{document}
 
@@ -58,7 +66,17 @@
 \pagestyle{headings}
 
 %%%% ACA VA EL CONTENIDO DE LA TESIS
-\chapter{1}
+\chapter{MTSA y traducción de lógica a autómatas}
+
+\input{MTSA.tex}
+
+\input{LTL.tex}
+
+\input{automatas.tex}
+
+\chapter{Introducción de operadores de pasado}
+
+El principal aporte de este trabajo es extender el lenguaje lógico y los algoritmos de generación de autómatas de MTSA para incluir operadores de pasado. Para eso nos basamos principalmente en el algoritmo de \citet{pnueli93}.
 
 \input{PLTL.tex}
 

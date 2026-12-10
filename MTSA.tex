@@ -1,0 +1,91 @@
+\section{MTSA}
+
+MTSA (\textit{Modal Transition System Analyser}) \citep{mtsa} es una herramienta para el modelado, análisis y síntesis de comportamiento de sistemas concurrentes basados en eventos. Es una extensión de LTSA (\textit{Labelled Transition System Analyser}) \citep{ltsa}, de la que hereda el lenguaje de especificación FSP (\textit{Finite State Processes}) y el uso de sistemas de transiciones etiquetadas como modelo. Sobre esa base, MTSA incorpora soporte para modelos de comportamiento parciales, operaciones de refinamiento y composición entre ellos, verificación de propiedades expresadas en lógica temporal, y síntesis automática de controladores.
+
+\subsection{Sistemas de transiciones etiquetadas}
+
+Un sistema de transiciones etiquetadas \citep{keller} es un modelo de comportamiento basado en eventos: lo observable de un sistema no son los valores de sus variables sino las acciones que realiza a lo largo del tiempo. Notamos con $\mathit{Act}$ al universo de acciones observables y con $\tau \notin \mathit{Act}$ a una acción distinguida que representa un evento interno, no observable desde el exterior.
+
+\begin{definition}[LTS]
+	Un sistema de transiciones etiquetadas (\textit{Labelled Transition System}, LTS) es una tupla $M = (S, A, \Delta, s_0)$ donde:
+	\begin{itemize}
+		\item $S$ es un conjunto finito de estados,
+		\item $A \subseteq \mathit{Act}$ es un conjunto de acciones observables, llamado el alfabeto de $M$,
+		\item $\Delta \subseteq S \times (A \cup \{\tau\}) \times S$ es una relación de transición, y
+		\item $s_0 \in S$ es el estado inicial.
+	\end{itemize}
+\end{definition}
+
+Escribimos $s \xrightarrow{a} s'$ cuando $(s, a, s') \in \Delta$, y notamos $\alpha M = A$ al alfabeto de $M$. Decimos que $M$ es determinístico si no tiene transiciones etiquetadas con $\tau$ y para todo estado $s$ y acción $a$ existe a lo sumo un $s'$ tal que $s \xrightarrow{a} s'$.
+
+\begin{definition}[Ejecución y traza]
+	Una ejecución de un LTS $M = (S, A, \Delta, s_0)$ es una secuencia, finita o infinita, $s_0 \xrightarrow{\ell_0} s_1 \xrightarrow{\ell_1} s_2 \xrightarrow{\ell_2} \dots$ tal que $(s_i, \ell_i, s_{i+1}) \in \Delta$ para todo $i$. La traza de una ejecución es la secuencia de acciones observables que la etiquetan, es decir, la secuencia $\ell_0 \ell_1 \ell_2 \dots$ de la que se eliminan las ocurrencias de $\tau$.
+\end{definition}
+
+Los sistemas complejos se describen de manera composicional, especificando cada componente como un LTS y combinándolos mediante composición paralela.
+
+\begin{definition}[Composición paralela]
+	Sean $M_1 = (S_1, A_1, \Delta_1, s_{0,1})$ y $M_2 = (S_2, A_2, \Delta_2, s_{0,2})$ dos LTSs. Su composición paralela es el LTS
+	\[
+		M_1 \parallel M_2 = (S_1 \times S_2,\; A_1 \cup A_2,\; \Delta,\; (s_{0,1}, s_{0,2}))
+	\]
+	donde $\Delta$ es la menor relación que satisface las siguientes reglas:
+	\[
+		\frac{s_1 \xrightarrow{\ell} s_1' \quad \ell \notin A_2}{(s_1, s_2) \xrightarrow{\ell} (s_1', s_2)}
+		\qquad
+		\frac{s_2 \xrightarrow{\ell} s_2' \quad \ell \notin A_1}{(s_1, s_2) \xrightarrow{\ell} (s_1, s_2')}
+		\qquad
+		\frac{s_1 \xrightarrow{a} s_1' \quad s_2 \xrightarrow{a} s_2' \quad a \in A_1 \cap A_2}{(s_1, s_2) \xrightarrow{a} (s_1', s_2')}
+	\]
+\end{definition}
+
+Es decir, las acciones compartidas por ambos alfabetos deben ejecutarse de forma sincronizada, mientras que las demás (incluida $\tau$) se intercalan libremente. En la práctica sólo se consideran los estados de $S_1 \times S_2$ alcanzables desde el estado inicial. Como el resultado de la composición es nuevamente un LTS, todas las técnicas de análisis se aplican de la misma forma a componentes individuales y a sistemas completos.
+
+\subsection{El lenguaje FSP}
+
+En la práctica, los LTSs no se describen enumerando explícitamente sus estados y transiciones, sino mediante FSP (\textit{Finite State Processes}) \citep{ltsa}, un lenguaje textual de álgebra de procesos heredado de LTSA. Una especificación FSP consiste en un conjunto de definiciones de procesos, cada una de las cuales denota un LTS. Los constructores principales del lenguaje son:
+
+\begin{itemize}
+	\item \textbf{Prefijo de acción:} \texttt{(a ->\ P)} es el proceso que realiza la acción \texttt{a} y luego se comporta como \texttt{P}.
+	\item \textbf{Elección:} \texttt{(a ->\ P | b ->\ Q)} es el proceso que puede realizar \texttt{a} y comportarse como \texttt{P}, o realizar \texttt{b} y comportarse como \texttt{Q}.
+	\item \textbf{Recursión y procesos locales:} un proceso puede referirse a sí mismo o a procesos auxiliares definidos localmente, separados por comas, lo que permite describir comportamientos cíclicos. El proceso predefinido \texttt{STOP} no realiza ninguna acción.
+	\item \textbf{Composición paralela:} \texttt{||S = (P || Q)} define a \texttt{S} como la composición paralela de los LTSs denotados por \texttt{P} y \texttt{Q}.
+\end{itemize}
+
+Por ejemplo, la siguiente especificación modela un productor que genera un recurso con la acción \texttt{make} y usa la acción \texttt{ready} cuando está listo, y un usuario que, cuando el recurso está listo, lo puede usar con la acción \texttt{use}.
+
+\begin{lstlisting}[basicstyle=\ttfamily\small]
+MAKER = (make -> ready -> MAKER).
+USER  = (ready -> use -> USER).
+
+||USER_MAKER = (USER || MAKER).
+\end{lstlisting}
+
+En \texttt{USER\_MAKER}, la acción \texttt{ready}, que pertenece a ambos alfabetos, se ejecutan de forma sincronizada, mientras que \texttt{make} y \texttt{use} se intercalan libremente. La Figura~\ref{fig:maker_user} muestra los LTSs correspondientes a cada proceso y a su composición.
+
+\begin{figure}[ht]
+	\centering
+	\begin{subfigure}[b]{0.4\textwidth}
+		\centering
+		\includegraphics[scale=0.6]{img/LTSs/maker.png}
+		\caption{\texttt{MAKER}}
+		\label{fig:maker}
+	\end{subfigure}
+	\hfill
+	\begin{subfigure}[b]{0.4\textwidth}
+		\centering
+		\includegraphics[scale=0.6]{img/LTSs/user.png}
+		\caption{\texttt{USER}}
+		\label{fig:user}
+	\end{subfigure}
+
+	\vspace{1em}
+	\begin{subfigure}[b]{\textwidth}
+		\centering
+		\includegraphics[scale=0.6]{img/LTSs/make_user.png}
+		\caption{\texttt{USER\_MAKER}}
+		\label{fig:make_user}
+	\end{subfigure}
+	\caption{LTSs del productor, del usuario y de su composición paralela.}
+	\label{fig:maker_user}
+\end{figure}

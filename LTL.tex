@@ -1,0 +1,99 @@
+\section{Lógica Lineal Temporal} \label{ltl}
+
+Para especificar el comportamiento esperado de LTSs, MTSA permite escribir propiedades en Lógica Temporal Lineal (LTL). Estas propiedades se usan principalmente para dos tareas: verificar, mediante \textit{model checking}, que un modelo satisface una propiedad (y, en caso contrario, obtener un contraejemplo que muestre una ejecución que la viola), y expresar los objetivos que debe cumplir un controlador en la síntesis de controladores.
+
+LTL extiende la lógica proposicional con operadores temporales que permiten hablar de cómo cambia la verdad de las proposiciones a lo largo del tiempo. El tiempo se considera discreto y lineal: una ejecución del sistema se modela como una traza infinita $\pi = \pi^0 \pi^1 \pi^2 \dots$, donde cada $\pi^i$ indica qué proposiciones atómicas son verdaderas en el instante $i$. Escribimos $\pi^i \models \varphi$ para indicar que la fórmula $\varphi$ es verdadera en la traza $\pi$ evaluada a partir del instante $i$, y decimos que $\pi$ satisface $\varphi$ si $\pi^0 \models \varphi$.
+
+Dado un conjunto de proposiciones atómicas $AP$, las fórmulas LTL que utiliza MTSA se construyen con la siguiente gramática, donde $p \in AP$:
+
+\[
+	\varphi ::= \top \mid p \mid \neg \varphi \mid \varphi \wedge \varphi \mid \varphi \vee \varphi \mid \next \varphi \mid \varphi \until \varphi \mid \varphi \release \varphi
+\]
+
+Su semántica se define recursivamente sobre la estructura de la fórmula (para una proposición $p$, $\pi^i \models p$ si y solo si $p$ es verdadera en $\pi^i$):
+
+\[
+	\begin{array}{|l l l}
+		\pi^i \models \top \\
+		\pi^i \models \neg \varphi & \iff \pi^i \not\models \psi \\
+		\pi^i \models \varphi \wedge \psi & \iff \pi^i \models \varphi \text{ y } \pi^i \models \psi \\
+		\pi^i \models \varphi \vee \psi & \iff \pi^i \models \varphi \text{ o } \pi^i \models \psi \\
+		\pi^i \models \next \varphi & \iff \pi^{i+1} \models \varphi & \textit{(Next, Siguiente)}\\
+		\pi^i \models \varphi \until \psi & \iff \exists k \geq i / \pi^k \models \psi \text{ y } \forall i \leq j < k, \pi^j \models \varphi & \textit{(Until, Hasta)}\\
+		\pi^i \models \varphi \release \psi & \iff \forall k \geq i, \pi^k \models \psi \text{ o } \exists i \leq j < k / \pi^j \models \varphi & \textit{(Release, Libera)}\\
+	\end{array}
+\]
+
+De estos símbolos se desprenden las definiciones:
+
+\[
+	\begin{array}{|l l l}
+		\bot & \equiv \neg \top & \textit{(Falso)} \\
+		\F \varphi & \equiv \top \until \varphi & \textit{(Eventualmente $\varphi$)} \\
+		\G \varphi & \equiv \neg \F \neg \varphi & \textit{(Siempre $\varphi$)} \\
+		\varphi \weaku \psi & \equiv \psi \release (\varphi \vee \psi) & \textit{(Until débil)}
+	\end{array}
+\]
+
+Estos últimos símbolos son parte del lenguaje LTL al que tiene acceso el usuario, pero el parser los transforma inmediatamente a su equivalente con los operadores de la primera tabla.
+
+El operador $\weaku$ se puede interpretar como un $\until$ que genera una obligación menos. $\varphi \until \psi$ indica que $\varphi$ es satisfecha hasta el momento en el que $\psi$ pasa a satisfacerse, y también indica que $\psi$ debe ser satisfecha en algún momento en el futuro. $\varphi \weaku \psi$ es similar pero no trae la obligación de satisfacer $\psi$ en el futuro, entonces, por ejemplo, la traza $(\varphi \wedge \neg \psi)^\omega \equiv (\varphi \wedge \neg \psi),(\varphi \wedge \neg \psi),(\varphi \wedge \neg \psi), \ldots$ satisface $\varphi \weaku \psi$ pero no $\varphi \until \psi$.
+
+Por simplicidad, MTSA mantiene siempre las fórmulas en forma normal negada, es decir que el $\neg$ solo puede estar antes de una proposición. Para poder mantener esta restricción, cuando se crea una fórmula con una negación, se aplica la transformación recursiva:
+
+\[
+	\begin{array}{l l l l}
+	\neg X \varphi & \rightarrow & \tilde X \neg \varphi & \text{Si $X$ es un operador unario y $\tilde X$ su dual}\\
+		\neg (\psi X \varphi) & \rightarrow & \neg \psi \tilde X \neg \varphi & \text{Si $X$ es un operador binario y $\tilde X$ su dual}\\
+		\neg \varphi & \rightarrow & \neg \varphi & \text{Si $\varphi$ es una proposición} \\
+	\end{array}
+\]
+
+De esta forma, nos aseguramos que para cada $\varphi$ existe una $\bar\varphi$ equivalente en forma normal negada con $|\varphi| = \Theta(|\bar\varphi|)$. A partir de ahora suponemos que todas las fórmulas están en forma normal negada.
+
+\subsection{Fluents: LTL sobre sistemas basados en eventos}
+
+La semántica de LTL presentada se define sobre trazas de valuaciones de proposiciones, es decir, sobre una noción de \textit{estado}. Un LTS, en cambio, es un modelo basado en eventos: sus trazas son secuencias de acciones y sus estados no tienen asociada ninguna proposición. Una alternativa es utilizar las propias acciones como proposiciones atómicas, considerando que en cada instante es verdadera únicamente la acción que acaba de ocurrir, pero esto hace incómodo expresar propiedades que hablan de la situación en la que se encuentra el sistema (por ejemplo, ``el recurso está disponible'').
+
+Para facilitar este tipo de modelados, \citet{fluents} proponen utilizar \textit{fluents}, proposiciones cuyo valor de verdad no está ligado a un estado del modelo sino a la historia de acciones ocurridas, volviéndose verdaderas o falsas ante la ocurrencia de ciertos eventos. Esta es la forma en la que LTSA, y por lo tanto MTSA, permite especificar propiedades LTL sobre LTSs.
+
+\begin{definition}[Fluent]
+	Un fluent sobre un conjunto de acciones $A$ es una tupla
+	\[
+		Fl \equiv \fluent{I_{Fl}}{T_{Fl}}{B_{Fl}}
+	\]
+	donde $I_{Fl}, T_{Fl} \subseteq A$ son conjuntos disjuntos de acciones, llamadas \textit{iniciadoras} y \textit{terminadoras} respectivamente, y $B_{Fl} \in \{\top, \bot\}$ es el valor inicial del fluent.
+\end{definition}
+
+Intuitivamente, un fluent comienza con el valor $B_{Fl}$, se vuelve verdadero cuando ocurre alguna acción de $I_{Fl}$, se vuelve falso cuando ocurre alguna de $T_{Fl}$, y conserva su valor ante cualquier otra acción. Formalmente:
+
+\begin{definition}[Valor de un fluent]
+	Sea $w = a_0 a_1 a_2 \dots$ una traza de acciones. El fluent $Fl$ es verdadero en el instante $i$ de $w$, y escribimos $w, i \models Fl$, si y solo si se cumple alguna de las siguientes condiciones:
+	\begin{itemize}
+		\item $B_{Fl} = \top$ y $a_j \notin T_{Fl}$ para todo $0 \leq j \leq i$, es decir, el fluent era inicialmente verdadero y no fue terminado.
+		\item Existe $j \leq i$ tal que $a_j \in I_{Fl}$ y $a_k \notin T_{Fl}$ para todo $j < k \leq i$, es decir, el fluent fue iniciado y no volvió a ser terminado desde entonces.
+	\end{itemize}
+\end{definition}
+
+Además de los fluents declarados explícitamente por el usuario, cada acción $a \in A$ define implícitamente el fluent
+\[
+	a \equiv \fluent{\{a\}}{A \setminus \{a\}}{\bot},
+\]
+que es verdadero exactamente en el instante inmediatamente posterior a la ocurrencia de $a$. Esto permite mencionar acciones directamente en las fórmulas, de modo que la lógica basada en acciones descripta antes queda incluida como caso particular.
+
+Tomando como proposiciones atómicas $AP$ a un conjunto de fluents, cada traza infinita $w = a_0 a_1 a_2 \dots$ de un LTS induce una traza de valuaciones $\pi = \pi^0 \pi^1 \pi^2 \dots$, con
+\[
+	\pi^i = \{\, Fl \in AP \mid w, i \models Fl \,\},
+\]
+es decir, $\pi^i$ es el conjunto de fluents verdaderos luego de ocurrida la acción $a_i$. Sobre esta traza se evalúan las fórmulas con la semántica de LTL dada anteriormente. Decimos que un LTS $M$ satisface una fórmula $\varphi$, y escribimos $M \models \varphi$, si la traza de valuaciones inducida por toda traza infinita de $M$ satisface $\varphi$.
+
+Notemos que el valor de los fluents en el instante $i$ queda determinado por su valor en el instante $i-1$ y por la acción $a_i$, por lo que puede calcularse incrementalmente a medida que el modelo ejecuta acciones. Sin embargo, este valor depende de la historia de la ejecución y no sólo del estado actual del LTS.
+
+Por ejemplo, en el sistema \texttt{USER\_MAKER} de la Figura~\ref{fig:maker_user}, el fluent
+\[
+	\mathit{Disponible} \equiv \fluent{\{\mathit{ready}\}}{\{\mathit{use}\}}{\bot}
+\]
+es verdadero desde que el recurso queda listo hasta que el usuario lo utiliza. Sobre la traza $\mathit{make}\; \mathit{ready}\; \mathit{make}\; \mathit{use}\; \mathit{ready} \dots$, $\mathit{Disponible}$ toma sucesivamente los valores $\bot, \top, \top, \bot, \top, \dots$, mientras que el fluent implícito $\mathit{use}$ sólo es verdadero en el cuarto instante. Podemos usar estos fluets para escribir la propiedad $\G(\mathit{Disponible} \rightarrow \F \mathit{use})$ que expresa entonces que todo recurso disponible es eventualmente utilizado.
+
+A partir de ahora, siempre vamos a tomar $AP$ como un conjunto de fluents para construir fórmulas en LTL.
+

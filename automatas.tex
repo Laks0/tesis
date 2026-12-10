@@ -1,0 +1,137 @@
+\section{Autómatas de Büchi y model checking}
+
+Para verificar propiedades LTL sobre LTSs, MTSA sigue el enfoque basado en autómatas \citep{vardiWolper} con la construcción de \citet{fluents}.
+
+\subsection{Autómatas de Büchi}
+
+Un autómata de Büchi tiene la misma estructura que un autómata finito no determinístico, pero lee palabras infinitas. La condición de aceptación se expresa en términos de los estados que la ejecución visita infinitas veces. Dada una secuencia infinita de estados $\sigma = q_0 q_1 q_2 \dots$, notamos $\mathit{inf}(\sigma)$ al conjunto de estados que aparecen infinitas veces en $\sigma$.
+
+\begin{definition}[Autómata de Büchi \citep{fluents}]
+	Un autómata de Büchi no determinístico (NBA) es una tupla $\mathcal{B} = (Q, \Sigma, \delta, q_0, F)$ donde:
+	\begin{itemize}
+		\item $Q$ es un conjunto finito de estados
+		\item $\Sigma$ es un conjunto finito de etiquetas
+		\item $\delta \subseteq Q \times \Sigma \times Q$ es una relación de transición
+		\item $q_0 \in Q$ es el estado inicial
+		\item $F \subseteq Q$ es el conjunto de estados de aceptación
+	\end{itemize}
+	Una ejecución de $\mathcal{B}$ sobre una palabra infinita $\pi = \pi^0 \pi^1 \pi^2 \dots \in \Sigma^\omega$ es una secuencia infinita de estados $\sigma = q_0 q_1 q_2 \dots$ que comienza en el estado inicial y tal que $(q_i, \pi^i, q_{i+1}) \in \delta$ para todo $i \geq 0$. La ejecución es de aceptación si $\mathit{inf}(\sigma) \cap F \neq \emptyset$, es decir, si visita infinitas veces algún estado de aceptación. El lenguaje $\mathcal{L}(\mathcal{B})$ es el conjunto de palabras sobre las que $\mathcal{B}$ tiene alguna ejecución de aceptación.
+\end{definition}
+
+Dada una fórmula LTL $\varphi$ sobre $AP$, notamos $\mathcal{L}(\varphi) = \{\pi \in \Sigma^\omega \mid \pi \models \varphi\}$ al conjunto de trazas que la satisfacen. Para toda fórmula LTL $\varphi$ existe un NBA $\mathcal{B}_\varphi$ sobre $\Sigma = 2^{AP}$ con $\mathcal{L}(\mathcal{B}_\varphi) = \mathcal{L}(\varphi)$ y, en el peor caso, $2^{O(|\varphi|)}$ estados \citep{vardiWolper}
+
+\subsection{Model checking}
+
+\newcommand{\Bn}{\mathcal{B}_{\neg\varphi}}
+
+El procedimiento estándar para verificar que un sistema $M$ satisface una propiedad LTL $\varphi$ consiste en construir un autómata de Büchi $\Bn$ para la negación de la propiedad y verificar que el producto sincrónico entre $M$ y $\Bn$ es vacío \citep{vardiWolper}. $\Bn$ acepta \textit{exactamente todas} las trazas que violan la propiedad, y $M \models \varphi$ si y solo si ninguna traza de $M$ es aceptada por $\Bn$.
+
+En nuestro contexto, sin embargo, hay una diferencia entre el modelo y el autómata: las trazas de un LTS son palabras sobre su alfabeto de acciones $A$, mientras que $\Bn$ lee palabras sobre $\Sigma = 2^{AP}$. \citet{fluents} resuelven esto sin extender el modelo de LTSs ni agregar a la herramienta una operación de producto sincrónico. El valor de los fluents, el producto y el autómata se codifican mediante LTSs, y el producto se obtiene con la composición paralela ya existente. Para ello tratan a cada valuación $x \in \Sigma$ como una acción más, que suponemos distinta de todas las acciones de $\mathit{Act}$.
+
+En el resto de esta sección, $M = (S, A, \Delta, s_0)$ es un LTS, posiblemente obtenido como composición $M_1 \parallel \dots \parallel M_m$ de varios componentes, y $AP = \{Fl_1, \dots, Fl_n\}$ es un conjunto de fluents cuyas acciones iniciadoras y terminadoras pertenecen a $A$. Por ahora suponemos que $M$ no tiene transiciones $\tau$.
+
+\paragraph{Autómatas de fluents.} El primer paso es agregar a cada estado del sistema la información sobre qué fluents valen en él. Para eso se construye, por cada fluent, un LTS de dos estados que registra su valor y lo expone mediante autotransiciones etiquetadas con las valuaciones compatibles con ese valor.
+
+\begin{definition}[Autómata de un fluent \citep{fluents}]
+	Sea $Fl \equiv \fluent{I_{Fl}}{T_{Fl}}{B_{Fl}}$ un fluent. Su autómata es el LTS $F_{Fl} = (\{q_\top, q_\bot\},\; I_{Fl} \cup T_{Fl} \cup \Sigma,\; \Delta_{Fl},\; q_{B_{Fl}})$, donde
+	\[
+		\begin{array}{r l}
+			\Delta_{Fl} = & \{\, (q, a, q_\top) \mid q \in \{q_\top, q_\bot\},\; a \in I_{Fl} \,\} \;\cup\; \{\, (q, a, q_\bot) \mid q \in \{q_\top, q_\bot\},\; a \in T_{Fl} \,\} \\[0.3em]
+			\cup & \{\, (q_\top, x, q_\top) \mid x \in \Sigma,\; Fl \in x \,\} \;\cup\; \{\, (q_\bot, x, q_\bot) \mid x \in \Sigma,\; Fl \notin x \,\}.
+		\end{array}
+	\]
+\end{definition}
+
+El autómata pasa al estado $q_\top$ cuando ocurre una acción iniciadora y al estado $q_\bot$ cuando ocurre una terminadora, y en cada estado sólo permite las valuaciones que asignan a $Fl$ el valor correspondiente. Como las acciones de $A$ que no pertenecen a $I_{Fl} \cup T_{Fl}$ no están en su alfabeto, el sistema puede ejecutarlas libremente sin cambiar el estado del autómata. Por lo tanto, en la composición
+\[
+	M_F = M \parallel F_{Fl_1} \parallel \dots \parallel F_{Fl_n},
+\]
+cada estado alcanzable tiene exactamente una autotransición etiquetada con una valuación $x \in \Sigma$, la que se obtiene sincronizando todos los autómatas de fluents, y esa valuación es justamente el conjunto de fluents que valen en ese estado según la historia de acciones que llevó a él. De esta forma se simula un etiquetado de estados con proposiciones sin modificar el modelo de LTSs. Notar que en $M_F$ los estados del sistema quedan desdoblados según el valor de los fluents, lo que resuelve el problema de que un mismo estado de $M$ pueda alcanzarse con valuaciones distintas.
+
+\paragraph{El autómata de Büchi como LTS.} El autómata $\mathcal{B}_{\neg\varphi} = (Q, \Sigma, \delta, q_0, F)$ puede verse directamente como un LTS $(Q, \Sigma, \delta, q_0)$ cuyas acciones son las valuaciones. Para no perder la información de aceptación, \citet{fluents} marcan cada estado de aceptación agregándole una autotransición con una acción especial $@B$, que no pertenece al alfabeto de ningún otro LTS.
+
+\paragraph{Sincronizador.} Falta lograr que $\Bn$ avance exactamente un paso por cada acción del sistema, leyendo la valuación que resulta de ella. Si se compusiera directamente $M_F$ con el autómata, nada impediría que el sistema ejecute varias acciones seguidas sin que el autómata observe las valuaciones intermedias, o que el autómata lea varias veces la misma valuación. Para forzar la alternancia se utiliza un tercer tipo de LTS.
+
+\begin{definition}[Sincronizador \citep{fluents}]
+	El sincronizador para un alfabeto $A$ y un conjunto de fluents $AP$ es el LTS $\mathit{Sync} = (\{p_0, p_1\},\; A \cup \Sigma,\; \Delta_{\mathit{Sync}},\; p_0)$, donde
+	\[
+		\Delta_{\mathit{Sync}} = \{\, (p_0, a, p_1) \mid a \in A \,\} \cup \{\, (p_1, x, p_0) \mid x \in \Sigma \,\}.
+	\]
+\end{definition}
+
+\paragraph{Producto sincrónico.} El producto entre el sistema y el autómata de Büchi se obtiene entonces con la composición paralela
+\[
+	M_{FB} = M \parallel F_{Fl_1} \parallel \dots \parallel F_{Fl_n} \parallel \mathit{Sync} \parallel \mathcal{B}_{\neg\varphi}.
+\]
+Las acciones de $A$ sincronizan al sistema, a los autómatas de fluents que las tienen en su alfabeto y al sincronizador, que pasa a $p_1$; el autómata de Büchi no participa, porque $A$ no está en su alfabeto. Desde $p_1$, la única transición posible es sobre una valuación $x \in \Sigma$, que pertenece al alfabeto de todos los autómatas de fluents, del sincronizador y de $\Bn$, y por lo tanto requiere que todos la acepten. Los autómatas de fluents sólo aceptan la valuación correspondiente a los valores actuales de los fluents, de modo que el autómata de Büchi se ve obligado a dar un paso leyendo exactamente la valuación del estado al que llegó el sistema. Así, toda ejecución infinita de $M_{FB}$ tiene la forma
+\[
+	(\dots, p_0, q_0) \xrightarrow{a_0} (\dots, p_1, q_0) \xrightarrow{\pi^0} (\dots, p_0, q_1) \xrightarrow{a_1} (\dots, p_1, q_1) \xrightarrow{\pi^1} (\dots, p_0, q_2) \xrightarrow{a_2} \cdots
+\]
+donde $a_0 a_1 a_2 \dots$ es una traza de $M$, $\pi = \pi^0 \pi^1 \pi^2 \dots$ es la traza de valuaciones que induce y $q_0 q_1 q_2 \dots$ es una ejecución de $\Bn$ sobre $\pi$. Si el autómata no tiene una transición para la valuación actual, la composición se bloquea y esa rama no se continúa. En consecuencia, $M_{FB}$ tiene una ejecución infinita que visita infinitas veces estados marcados con $@B$ si y solo si alguna traza de $M$ induce una traza de valuaciones aceptada por $\Bn$, es decir,
+\[
+	M \models \varphi \iff \mathcal{L}(M_{FB}) = \emptyset.
+\]
+
+\paragraph{Autómata tester.} La construcción anterior tiene algunas desventajas: el sincronizador duplica la cantidad de estados a explorar, las valuaciones agregan muchas transiciones, y no contempla las transiciones $\tau$ del sistema. Para resolverlo, \citet{fluents} reagrupan la composición separando al sistema del resto, que no depende de $M$ más que a través de su alfabeto, y construyen explícitamente un \textit{autómata tester}
+\[
+	B_A = (F_{Fl_1} \parallel \dots \parallel F_{Fl_n} \parallel \mathit{Sync} \parallel \mathcal{B}_{\neg\varphi}) \setminus \Sigma
+\]
+donde el operador de ocultamiento $\setminus$ toma un LTS y un conjunto de acciones $H$ y devuelve el mismo LTS con $H$ quitado de su alfabeto y todas las transiciones etiquetadas con acciones de $H$ reemplazadas por transiciones $\tau$. Como el alfabeto del sistema no contiene ninguna valuación, ocultarlas no altera la composición con $M$, y $M_{FB}$ es equivalente a $M \parallel B_A$.
+
+Por el sincronizador, toda ejecución de $B_A$ alterna una acción de $A$ con una transición $\tau$ (proveniente de una valuación oculta). Los estados intermedios, en los que el autómata de Büchi todavía no observó la valuación resultante de la última acción, pueden eliminarse: cada par de transiciones consecutivas $(q, a, q')$ y $(q', \tau, q'')$ se reemplaza por una única transición $(q, a, q'')$, y se descartan los estados que quedan inalcanzables. El LTS resultante se minimiza además con respecto a bisimulación fuerte. El tester obtenido es un autómata de Büchi que reconoce directamente trazas de acciones de $A$, en el que las autotransiciones $@B$ siguen marcando los estados de aceptación, y que puede componerse con el sistema mediante la composición paralela usual.
+
+Calcular $B_A$ de antemano puede requerir construir composiciones intermedias grandes, pero en la práctica acelera la verificación: el costo de cada paso en la exploración de $M \parallel B_A$ depende de la cantidad de LTSs compuestos, y el tester suele reducirse considerablemente, por ejemplo cuando los conjuntos de acciones iniciadoras y terminadoras de distintos fluents se superponen, como ocurre siempre con los fluents implícitos de las acciones.
+
+\paragraph{Acciones que no afectan a los fluents.} Construido de esta manera, el tester depende del alfabeto $A$ del sistema y se sincroniza con todas sus acciones, por lo que debe reconstruirse para cada sistema y no permite manejar transiciones $\tau$. Para evitarlo, \citet{fluents} representan todas las acciones del sistema que no aparecen en la definición de ningún fluent, incluida $\tau$, con una única acción especial $*$. Si $A_F$ es el conjunto de acciones que aparecen en las definiciones de los fluents de $AP$, el sincronizador y el tester se construyen sobre el alfabeto $A_F \cup \{*\}$; una transición sobre $*$ representa un paso del sistema que no modifica el valor de ningún fluent, pero que el autómata de Büchi debe observar igualmente, ya que una secuencia infinita de tales pasos puede violar la propiedad. Para que el tester observe estas acciones se compone con el sistema mediante un operador de composición modificado.
+
+\begin{definition}[Composición con un tester \citep{fluents}]
+	Sean $M = (S_M, A_M, \Delta_M, s_{0,M})$ un LTS y $T = (S_T, A_T, \Delta_T, s_{0,T})$ un tester con $A_T \setminus \{*\} \subseteq A_M$. La composición $M \parallel_* T$ es el LTS $(S_M \times S_T,\; A_M,\; \Delta,\; (s_{0,M}, s_{0,T}))$, donde $\Delta$ es la menor relación que satisface las siguientes reglas, con $\ell \in A_M \cup \{\tau\}$:
+	\[
+		\frac{s_M \xrightarrow{\ell} s_M' \quad s_T \xrightarrow{\ell} s_T'}{(s_M, s_T) \xrightarrow{\ell} (s_M', s_T')}
+		\qquad\qquad
+		\frac{s_M \xrightarrow{\ell} s_M' \quad s_T \xrightarrow{*} s_T' \quad \ell \notin A_T}{(s_M, s_T) \xrightarrow{\ell} (s_M', s_T')}
+	\]
+\end{definition}
+
+La primera regla sincroniza las acciones comunes, como la composición paralela usual (el tester no tiene transiciones $\tau$). La segunda hace que las acciones del sistema que no pertenecen al alfabeto del tester, y en particular $\tau$, se sincronicen con las transiciones $*$ del tester. Para que el tester observe efectivamente todos los pasos del sistema, \citet{fluents} requieren que $\Bn$ sea completo, es decir, que todo estado tenga alguna transición para cada valuación; esto se logra agregando un estado sumidero no de aceptación hacia el que van todas las transiciones faltantes. De esta forma, el tester resulta independiente del sistema y puede reutilizarse entre sistemas que utilizan los mismos fluents.
+
+\paragraph{Búsqueda de contraejemplos.} Finalmente, se verifica que el lenguaje de la composición del sistema con el tester sea vacío. El lenguaje de un autómata de Büchi es no vacío si y solo si existe una componente fuertemente conexa alcanzable desde el estado inicial que contiene un estado de aceptación. \citet{fluents} la buscan con el algoritmo de Tarjan para calcular componentes fuertemente conexas; otra alternativa es una búsqueda en profundidad anidada \citep{nestedDFS}. En ambos casos el costo es lineal en el tamaño de la composición, que no se construye de antemano sino que se explora \textit{on-the-fly}, generando los estados a medida que la búsqueda los visita.
+
+Si se encuentra un ciclo de aceptación, el camino desde el estado inicial hasta él junto con el ciclo mismo determinan un contraejemplo con forma de lazo, $u \cdot v^\omega$: una secuencia finita de acciones $u$ seguida de una secuencia $v$ que se repite infinitamente, que es una traza de $M$ que viola $\varphi$. Si no existe tal ciclo, $M \models \varphi$. Como la composición puede tener hasta $|M| \cdot |B_A|$ estados, el tamaño del autómata generado a partir de la fórmula tiene un impacto directo en la eficiencia del model checking.
+
+\subsection{Construcción del autómata: de LTL a GBA y de GBA a NBA}
+
+Los algoritmos de traducción de LTL a autómatas no suelen producir directamente un NBA, sino un autómata de Büchi \textit{generalizado}, cuya condición de aceptación está formada por varios conjuntos de estados.
+
+\begin{definition}[Autómata de Büchi generalizado \citep{gpvw}]
+	Un autómata de Büchi generalizado (GBA) es una tupla $\mathcal{G} = (Q, \Sigma, \delta, q_0, \mathcal{F})$ donde $Q$, $\Sigma$, $\delta$ y $q_0$ son como en un NBA y $\mathcal{F} = \{F_1, \dots, F_k\} \subseteq 2^Q$ es un conjunto de conjuntos de aceptación. Las ejecuciones se definen igual que para un NBA, y una ejecución $\sigma$ es de aceptación si $\mathit{inf}(\sigma) \cap F_j \neq \emptyset$ para todo $1 \leq j \leq k$, es decir, si visita infinitas veces cada uno de los conjuntos de aceptación.
+\end{definition}
+
+Un NBA es entonces un GBA con un único conjunto de aceptación, y un GBA sin conjuntos de aceptación ($k = 0$) es equivalente a un NBA en el que todos los estados son de aceptación.
+
+MTSA utiliza el algoritmo de tableau de \citet{gpvw} para generar, a partir de una fórmula LTL $\varphi$, un GBA de tamaño $O(2^{|\varphi|})$ con un lenguaje equivalente.
+
+Para obtener un NBA a partir del GBA se utiliza una construcción estándar de \textit{desgeneralización}. La idea es agregar a cada estado un contador que indica cuál es el próximo conjunto de aceptación que se espera visitar. El contador avanza cuando se visita ese conjunto, y una ejecución es de aceptación si el contador da la vuelta infinitas veces.
+
+\begin{definition}[Desgeneralización]
+	Sea $\mathcal{G} = (Q, \Sigma, \delta, q_0, \{F_1, \dots, F_k\})$ un GBA con $k \geq 1$. El NBA $\mathcal{B} = (Q', \Sigma, \delta', q_0', F')$ se define como:
+	\begin{itemize}
+		\item $Q' = Q \times \{1, \dots, k\}$ y $q_0' = (q_0, 1)$
+		\item $\big((q, i), \sigma, (q', j)\big) \in \delta'$ si y solo si $(q, \sigma, q') \in \delta$ y
+		\[
+			j = \begin{cases}
+				(i \bmod k) + 1 & \text{si } q \in F_i \\
+				i & \text{si no}
+			\end{cases}
+		\]
+		\item $F' = F_1 \times \{1\}$
+	\end{itemize}
+\end{definition}
+
+Una ejecución de $\mathcal{B}$ visita infinitas veces $F_1 \times \{1\}$ si y solo si el contador recorre infinitas veces todos los valores $1, \dots, k$, lo que ocurre si y solo si su proyección sobre $Q$ visita infinitas veces cada $F_i$. Por lo tanto $\mathcal{L}(\mathcal{B}) = \mathcal{L}(\mathcal{G})$, y $\mathcal{B}$ tiene a lo sumo $k$ veces más estados que $\mathcal{G}$. Como en la construcción de \citet{gpvw}, el GBA tiene tantos conjuntos de aceptación como la cantidad de subfórmulas $\until$ de la fórmula, el NBA resultante sigue teniendo $2^{O(|\varphi|)}$ estados.
+
+En resumen, para verificar que un LTS $M$ satisface una fórmula $\varphi$ se recorre la siguiente cadena:
+\[
+	\neg\varphi \;\longrightarrow\; \mathcal{G}_{\neg\varphi} \;\longrightarrow\; \mathcal{B}_{\neg\varphi} \;\longrightarrow\; B_A \;\longrightarrow\; M \parallel_* B_A \;\longrightarrow\; \text{búsqueda de ciclos de aceptación}
+\]
+donde la traducción de la fórmula al GBA es el paso que concentra la complejidad del proceso y el que determina, en mayor medida, el tamaño de la composición a explorar.
