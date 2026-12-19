@@ -7,7 +7,7 @@ LTL extiende la lógica proposicional con operadores temporales que permiten hab
 Dado un conjunto de proposiciones atómicas $AP$, las fórmulas LTL que utiliza MTSA se construyen con la siguiente gramática, donde $p \in AP$:
 
 \[
-	\varphi ::= \top \mid p \mid \neg \varphi \mid \varphi \wedge \varphi \mid \varphi \vee \varphi \mid \next \varphi \mid \varphi \until \varphi \mid \varphi \release \varphi
+	\varphi ::= \top \mid p \mid \neg \varphi \mid \varphi \wedge \varphi \mid \varphi \vee \varphi \mid \nextop \varphi \mid \varphi \until \varphi \mid \varphi \release \varphi
 \]
 
 Su semántica se define recursivamente sobre la estructura de la fórmula:
@@ -19,7 +19,7 @@ Su semántica se define recursivamente sobre la estructura de la fórmula:
 		\pi^i \models \neg \varphi & \iff \pi^i \not\models \psi \\
 		\pi^i \models \varphi \wedge \psi & \iff \pi^i \models \varphi \text{ y } \pi^i \models \psi \\
 		\pi^i \models \varphi \vee \psi & \iff \pi^i \models \varphi \text{ o } \pi^i \models \psi \\
-		\pi^i \models \next \varphi & \iff \pi^{i+1} \models \varphi & \textit{(Next, Siguiente)}\\
+		\pi^i \models \nextop \varphi & \iff \pi^{i+1} \models \varphi & \textit{(Next, Siguiente)}\\
 		\pi^i \models \varphi \until \psi & \iff \exists k \geq i / \pi^k \models \psi \text{ y } \forall i \leq j < k, \pi^j \models \varphi & \textit{(Until, Hasta)}\\
 		\pi^i \models \varphi \release \psi & \iff \forall k \geq i, \pi^k \models \psi \text{ o } \exists i \leq j < k / \pi^j \models \varphi & \textit{(Release, Libera)}\\
 	\end{array}
@@ -86,15 +86,13 @@ Tomando como proposiciones atómicas $AP$ a un conjunto de fluents, cada traza i
 \[
 	\pi_i = \{\, Fl \in AP \mid w, i \models Fl \,\},
 \]
-es decir, $\pi^i$ es el conjunto de fluents verdaderos luego de ocurrida la acción $a_i$. Sobre esta traza se evalúan las fórmulas con la semántica de LTL dada anteriormente. Decimos que un LTS $M$ satisface una fórmula $\varphi$, y escribimos $M \models \varphi$, si la traza de valuaciones inducida por toda traza infinita de $M$ satisface $\varphi$.
+es decir, $\pi_i$ es el conjunto de fluents verdaderos luego de ocurrida la acción $a_i$. Sobre esta traza se evalúan las fórmulas con la semántica de LTL dada anteriormente. Decimos que un LTS $M$ satisface una fórmula $\varphi$ si todas las trazas infinitas de $M$ induce a una traza de valuaciones que satisface $\varphi$. Lo notamos $M \models \varphi$.
 
-Notemos que el valor de los fluents en el instante $i$ queda determinado por su valor en el instante $i-1$ y por la acción $a_i$, por lo que puede calcularse incrementalmente a medida que el modelo ejecuta acciones. Sin embargo, este valor depende de la historia de la ejecución y no sólo del estado actual del LTS.
-
-Por ejemplo, en el sistema \texttt{USER\_MAKER} de la Figura~\ref{fig:maker_user}, el fluent
+Por ejemplo, para el modelo \texttt{USUARIO\_PRODUCTOR} podemos definir el fluent:
 \[
-	\mathit{Disponible} \equiv \fluent{\{\mathit{ready}\}}{\{\mathit{use}\}}{\bot}
+	\mathit{Disponible} \equiv \fluent{\{\mathtt{listo}\}}{\{\mathtt{usar}\}}{\bot}
 \]
-es verdadero desde que el recurso queda listo hasta que el usuario lo utiliza. Sobre la traza $\mathit{make}\; \mathit{ready}\; \mathit{make}\; \mathit{use}\; \mathit{ready} \dots$, $\mathit{Disponible}$ toma sucesivamente los valores $\bot, \top, \top, \bot, \top, \dots$, mientras que el fluent implícito $\mathit{use}$ sólo es verdadero en el cuarto instante. Podemos usar estos fluets para escribir la propiedad $\G(\mathit{Disponible} \rightarrow \F \mathit{use})$ que expresa entonces que todo recurso disponible es eventualmente utilizado.
+Que es verdadero siempre que el productor generó el recurso y el usuario todavía no lo usó.
 
 A partir de ahora, siempre vamos a tomar $AP$ como un conjunto de fluents para construir fórmulas en LTL.
 
