@@ -1,8 +1,8 @@
 \section{Lógica Lineal Temporal} \label{ltl}
 
-Para especificar el comportamiento esperado de LTSs, MTSA permite escribir propiedades en Lógica Temporal Lineal (LTL). Estas propiedades se usan principalmente para dos tareas: verificar, mediante \textit{model checking}, que un modelo satisface una propiedad (y, en caso contrario, obtener un contraejemplo que muestre una ejecución que la viola), y expresar los objetivos que debe cumplir un controlador en la síntesis de controladores.
+Para especificar el comportamiento esperado de LTSs, MTSA permite escribir propiedades en Lógica Lineal Temporal (\textit{Linear Temporal Logic}, LTL). Estas propiedades pueden usarse para verificar que un modelo cumpla una especificación, usando \textit{model checking}, o para expresar los objetivos que debe cumplir un controlador en síntesis de controladores.
 
-LTL extiende la lógica proposicional con operadores temporales que permiten hablar de cómo cambia la verdad de las proposiciones a lo largo del tiempo. El tiempo se considera discreto y lineal: una ejecución del sistema se modela como una traza infinita $\pi = \pi^0 \pi^1 \pi^2 \dots$, donde cada $\pi^i$ indica qué proposiciones atómicas son verdaderas en el instante $i$. Escribimos $\pi^i \models \varphi$ para indicar que la fórmula $\varphi$ es verdadera en la traza $\pi$ evaluada a partir del instante $i$, y decimos que $\pi$ satisface $\varphi$ si $\pi^0 \models \varphi$.
+LTL extiende la lógica proposicional con operadores temporales que permiten hablar de cómo cambia la verdad de las proposiciones a lo largo del tiempo. El tiempo se considera discreto y lineal: una ejecución del sistema se modela como una traza infinita $\pi = \pi_0 \pi_1 \pi_2 \dots$, donde cada $\pi_i$ es un conjunto con las proposiciones atómicas son verdaderas en el instante $i$. Escribimos $\pi \models \varphi$ para indicar que la fórmula $\varphi$ es verdadera en la traza $\pi$ evaluada a partir del instante $i$, y decimos que $\pi$ satisface $\varphi$ si $\pi^0 \models \varphi$.
 
 Dado un conjunto de proposiciones atómicas $AP$, las fórmulas LTL que utiliza MTSA se construyen con la siguiente gramática, donde $p \in AP$:
 
@@ -10,11 +10,12 @@ Dado un conjunto de proposiciones atómicas $AP$, las fórmulas LTL que utiliza 
 	\varphi ::= \top \mid p \mid \neg \varphi \mid \varphi \wedge \varphi \mid \varphi \vee \varphi \mid \next \varphi \mid \varphi \until \varphi \mid \varphi \release \varphi
 \]
 
-Su semántica se define recursivamente sobre la estructura de la fórmula (para una proposición $p$, $\pi^i \models p$ si y solo si $p$ es verdadera en $\pi^i$):
+Su semántica se define recursivamente sobre la estructura de la fórmula:
 
 \[
 	\begin{array}{|l l l}
 		\pi^i \models \top \\
+		\pi^i \models p & \iff p \in \pi_i\\
 		\pi^i \models \neg \varphi & \iff \pi^i \not\models \psi \\
 		\pi^i \models \varphi \wedge \psi & \iff \pi^i \models \varphi \text{ y } \pi^i \models \psi \\
 		\pi^i \models \varphi \vee \psi & \iff \pi^i \models \varphi \text{ o } \pi^i \models \psi \\
@@ -81,9 +82,9 @@ Además de los fluents declarados explícitamente por el usuario, cada acción $
 \]
 que es verdadero exactamente en el instante inmediatamente posterior a la ocurrencia de $a$. Esto permite mencionar acciones directamente en las fórmulas, de modo que la lógica basada en acciones descripta antes queda incluida como caso particular.
 
-Tomando como proposiciones atómicas $AP$ a un conjunto de fluents, cada traza infinita $w = a_0 a_1 a_2 \dots$ de un LTS induce una traza de valuaciones $\pi = \pi^0 \pi^1 \pi^2 \dots$, con
+Tomando como proposiciones atómicas $AP$ a un conjunto de fluents, cada traza infinita $w = a_0 a_1 a_2 \dots$ de un LTS induce una traza de valuaciones $\pi = \pi_0 \pi_1 \pi_2 \dots$, con
 \[
-	\pi^i = \{\, Fl \in AP \mid w, i \models Fl \,\},
+	\pi_i = \{\, Fl \in AP \mid w, i \models Fl \,\},
 \]
 es decir, $\pi^i$ es el conjunto de fluents verdaderos luego de ocurrida la acción $a_i$. Sobre esta traza se evalúan las fórmulas con la semántica de LTL dada anteriormente. Decimos que un LTS $M$ satisface una fórmula $\varphi$, y escribimos $M \models \varphi$, si la traza de valuaciones inducida por toda traza infinita de $M$ satisface $\varphi$.
 
