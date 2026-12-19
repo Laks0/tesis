@@ -2,7 +2,7 @@
 
 Para especificar el comportamiento esperado de LTSs, MTSA permite escribir propiedades en Lógica Lineal Temporal (\textit{Linear Temporal Logic}, LTL). Estas propiedades pueden usarse para verificar que un modelo cumpla una especificación, usando \textit{model checking}, o para expresar los objetivos que debe cumplir un controlador en síntesis de controladores.
 
-LTL extiende la lógica proposicional con operadores temporales que permiten hablar de cómo cambia la verdad de las proposiciones a lo largo del tiempo. El tiempo se considera discreto y lineal: una ejecución del sistema se modela como una traza infinita $\pi = \pi_0 \pi_1 \pi_2 \dots$, donde cada $\pi_i$ es un conjunto con las proposiciones atómicas son verdaderas en el instante $i$. Escribimos $\pi \models \varphi$ para indicar que la fórmula $\varphi$ es verdadera en la traza $\pi$ evaluada a partir del instante $i$, y decimos que $\pi$ satisface $\varphi$ si $\pi^0 \models \varphi$.
+LTL extiende la lógica proposicional con operadores temporales que permiten hablar de cómo cambia la verdad de las proposiciones a lo largo del tiempo. El tiempo se considera discreto y lineal: una ejecución del sistema se modela como una traza infinita $\pi = \pi_0 \pi_1 \pi_2 \dots$, donde cada $\pi_i$ es un conjunto con las proposiciones atómicas que son verdaderas en el instante $i$. Escribimos $\pi^i \models \varphi$ para indicar que la fórmula $\varphi$ es verdadera en la traza $\pi$ evaluada a partir del instante $i$, y decimos que $\pi$ satisface $\varphi$ si $\pi^0 \models \varphi$. Lo notamos $\pi \models \varphi$.
 
 Dado un conjunto de proposiciones atómicas $AP$, las fórmulas LTL que utiliza MTSA se construyen con la siguiente gramática, donde $p \in AP$:
 
@@ -16,7 +16,7 @@ Su semántica se define recursivamente sobre la estructura de la fórmula:
 	\begin{array}{|l l l}
 		\pi^i \models \top \\
 		\pi^i \models p & \iff p \in \pi_i\\
-		\pi^i \models \neg \varphi & \iff \pi^i \not\models \psi \\
+		\pi^i \models \neg \varphi & \iff \pi^i \not\models \varphi \\
 		\pi^i \models \varphi \wedge \psi & \iff \pi^i \models \varphi \text{ y } \pi^i \models \psi \\
 		\pi^i \models \varphi \vee \psi & \iff \pi^i \models \varphi \text{ o } \pi^i \models \psi \\
 		\pi^i \models \nextop \varphi & \iff \pi^{i+1} \models \varphi & \textit{(Next, Siguiente)}\\
@@ -36,7 +36,7 @@ De estos símbolos se desprenden las definiciones:
 	\end{array}
 \]
 
-Estos últimos símbolos son parte del lenguaje LTL al que tiene acceso el usuario, pero el parser los transforma inmediatamente a su equivalente con los operadores de la primera tabla.
+Estos símbolos se le ofrecen al usuario como comodidad sintáctica para escribir propiedades en LTL, pero el parser los transforma inmediatamente a su equivalente con los operadores de la primera tabla.
 
 El operador $\weaku$ se puede interpretar como un $\until$ que genera una obligación menos. $\varphi \until \psi$ indica que $\varphi$ es satisfecha hasta el momento en el que $\psi$ pasa a satisfacerse, y también indica que $\psi$ debe ser satisfecha en algún momento en el futuro. $\varphi \weaku \psi$ es similar pero no trae la obligación de satisfacer $\psi$ en el futuro, entonces, por ejemplo, la traza $(\varphi \wedge \neg \psi)^\omega \equiv (\varphi \wedge \neg \psi),(\varphi \wedge \neg \psi),(\varphi \wedge \neg \psi), \ldots$ satisface $\varphi \weaku \psi$ pero no $\varphi \until \psi$.
 
@@ -52,7 +52,14 @@ Por simplicidad, MTSA mantiene siempre las fórmulas en forma normal negada, es 
 
 De esta forma, nos aseguramos que para cada $\varphi$ existe una $\bar\varphi$ equivalente en forma normal negada con $|\varphi| = \Theta(|\bar\varphi|)$. A partir de ahora suponemos que todas las fórmulas están en forma normal negada.
 
-\subsection{Fluents: LTL sobre sistemas basados en eventos}
+\begin{definition}[Lenguaje de una fórmula]
+	Dada una fórmula $\varphi$ en LTL, definimos a su lenguaje como:
+	\[
+		\mathcal{L}(\varphi) = \{\pi \in 2^{AP} \mid \pi \models \varphi\}
+	\]
+\end{definition}
+
+\section{Fluents}
 
 La semántica de LTL presentada se define sobre trazas de valuaciones de proposiciones, es decir, sobre una noción de \textit{estado}. Un LTS, en cambio, es un modelo basado en eventos: sus trazas son secuencias de acciones y sus estados no tienen asociada ninguna proposición. Una alternativa es utilizar las propias acciones como proposiciones atómicas, considerando que en cada instante es verdadera únicamente la acción que acaba de ocurrir, pero esto hace incómodo expresar propiedades que hablan de la situación en la que se encuentra el sistema (por ejemplo, ``el recurso está disponible'').
 

@@ -1,13 +1,13 @@
 \section{Autómatas de Büchi y model checking}
 
-Para verificar propiedades LTL sobre LTSs, MTSA sigue el enfoque basado en autómatas \citep{vardiWolper} con la construcción de \citet{fluents}.
+MTSA tiene la capacidad de, dado un LTS $M$ y una fórmula $\varphi$ en LTL con fluents, verificar si todas las trazas de $M$ satisfacen la fórmula $\varphi$. Para esto, se sigue el enfoque basado en autómatas con la construcción de \citet{fluents}.
 
 \subsection{Autómatas de Büchi}
 
 Un autómata de Büchi tiene la misma estructura que un autómata finito no determinístico, pero lee palabras infinitas. La condición de aceptación se expresa en términos de los estados que la ejecución visita infinitas veces. Dada una secuencia infinita de estados $\sigma = q_0 q_1 q_2 \dots$, notamos $\mathit{inf}(\sigma)$ al conjunto de estados que aparecen infinitas veces en $\sigma$.
 
 \begin{definition}[Autómata de Büchi \citep{fluents}]
-	Un autómata de Büchi no determinístico (NBA) es una tupla $\mathcal{B} = (Q, \Sigma, \delta, q_0, F)$ donde:
+	Un autómata de Büchi no determinístico (\textit{Non deterministic Büchi Automata}, NBA) es una tupla $\mathcal{B} = (Q, \Sigma, \delta, q_0, F)$ donde:
 	\begin{itemize}
 		\item $Q$ es un conjunto finito de estados
 		\item $\Sigma$ es un conjunto finito de etiquetas
@@ -15,20 +15,52 @@ Un autómata de Büchi tiene la misma estructura que un autómata finito no dete
 		\item $q_0 \in Q$ es el estado inicial
 		\item $F \subseteq Q$ es el conjunto de estados de aceptación
 	\end{itemize}
-	Una ejecución de $\mathcal{B}$ sobre una palabra infinita $\pi = \pi^0 \pi^1 \pi^2 \dots \in \Sigma^\omega$ es una secuencia infinita de estados $\sigma = q_0 q_1 q_2 \dots$ que comienza en el estado inicial y tal que $(q_i, \pi^i, q_{i+1}) \in \delta$ para todo $i \geq 0$. La ejecución es de aceptación si $\mathit{inf}(\sigma) \cap F \neq \emptyset$, es decir, si visita infinitas veces algún estado de aceptación. El lenguaje $\mathcal{L}(\mathcal{B})$ es el conjunto de palabras sobre las que $\mathcal{B}$ tiene alguna ejecución de aceptación.
 \end{definition}
 
-Dada una fórmula LTL $\varphi$ sobre $AP$, notamos $\mathcal{L}(\varphi) = \{\pi \in \Sigma^\omega \mid \pi \models \varphi\}$ al conjunto de trazas que la satisfacen. Para toda fórmula LTL $\varphi$ existe un NBA $\mathcal{B}_\varphi$ sobre $\Sigma = 2^{AP}$ con $\mathcal{L}(\mathcal{B}_\varphi) = \mathcal{L}(\varphi)$ y, en el peor caso, $2^{O(|\varphi|)}$ estados \citep{vardiWolper}
+Una ejecución de $\mathcal{B}$ sobre una palabra infinita $\pi = \pi_0 \pi_1 \pi_2 \dots \in \Sigma^\omega$ es una secuencia infinita de estados $\sigma = q_0 q_1 q_2 \dots$ que comienza en el estado inicial y cumple que $(q_i, \pi_i, q_{i+1}) \in \delta$ para todo $i \geq 0$. La ejecución es de aceptación si $\mathit{inf}(\sigma) \cap F \neq \emptyset$, es decir, si visita infinitas veces algún estado de aceptación. El lenguaje $\mathcal{L}(\mathcal{B})$ es el conjunto de palabras sobre las que $\mathcal{B}$ tiene alguna ejecución de aceptación.
 
-\subsection{Model checking}
+Para el procedimiento de \textit{model checking}, dada una fórmula $\varphi$ vamos a querer generar autómatas que acepten exáctamente el mismo lenguaje que $\varphi$. Para eso, vamos a usar $\Sigma = 2^{AP}$, donde $AP$ es el conjunto de fluents que usa $\varphi$, y notamos $\mathcal{B}_\varphi$ al NBA tal que $\mathcal{L}(\mathcal{B}_\varphi) = \mathcal{L}(\varphi)$. Sabemos que este autómata siempre existe. En la Sección~\ref{sec:construccion} describimos cómo lo construye MTSA a partir de la fórmula, y en la Sección~\ref{sec:modelchecking} cómo se lo utiliza para verificar un sistema.
+
+\subsection{Construcción del autómata} \label{sec:construccion}
+
+El primer paso es obtener, a partir de una fórmula LTL $\varphi$ (en forma normal negada), el NBA $\mathcal{B}_\varphi$. Los algoritmos de traducción de LTL a autómatas no suelen producir directamente un NBA, sino un autómata de Büchi \textit{generalizado}, cuya condición de aceptación está formada por varios conjuntos de estados.
+
+\begin{definition}[Autómata de Büchi generalizado \citep{gpvw}]
+	Un autómata de Büchi generalizado (GBA) es una tupla $\mathcal{G} = (Q, \Sigma, \delta, q_0, \mathcal{F})$ donde $Q$, $\Sigma$, $\delta$ y $q_0$ son como en un NBA y $\mathcal{F} = \{F_1, \dots, F_k\} \subseteq 2^Q$ es un conjunto de conjuntos de aceptación. Las ejecuciones se definen igual que para un NBA, y una ejecución $\sigma$ es de aceptación si $\mathit{inf}(\sigma) \cap F_j \neq \emptyset$ para todo $1 \leq j \leq k$, es decir, si visita infinitas veces cada uno de los conjuntos de aceptación.
+\end{definition}
+
+Un NBA es entonces un GBA con un único conjunto de aceptación, y un GBA sin conjuntos de aceptación ($k = 0$) es equivalente a un NBA en el que todos los estados son de aceptación.
+
+MTSA utiliza el algoritmo de tableau de \citet{gpvw} para generar, a partir de una fórmula LTL $\varphi$, un GBA de tamaño $O(2^{|\varphi|})$ con un lenguaje equivalente.
+
+Para obtener un NBA a partir del GBA se utiliza una construcción estándar de \textit{desgeneralización}. La idea es agregar a cada estado un contador que indica cuál es el próximo conjunto de aceptación que se espera visitar. El contador avanza cuando se visita ese conjunto, y una ejecución es de aceptación si el contador da la vuelta infinitas veces.
+
+\begin{definition}[Desgeneralización]
+	Sea $\mathcal{G} = (Q, \Sigma, \delta, q_0, \{F_1, \dots, F_k\})$ un GBA con $k \geq 1$. El NBA $\mathcal{B} = (Q', \Sigma, \delta', q_0', F')$ se define como:
+	\begin{itemize}
+		\item $Q' = Q \times \{1, \dots, k\}$ y $q_0' = (q_0, 1)$
+		\item $\big((q, i), \sigma, (q', j)\big) \in \delta'$ si y solo si $(q, \sigma, q') \in \delta$ y
+		\[
+			j = \begin{cases}
+				(i \bmod k) + 1 & \text{si } q \in F_i \\
+				i & \text{si no}
+			\end{cases}
+		\]
+		\item $F' = F_1 \times \{1\}$
+	\end{itemize}
+\end{definition}
+
+Una ejecución de $\mathcal{B}$ visita infinitas veces $F_1 \times \{1\}$ si y solo si el contador recorre infinitas veces todos los valores $1, \dots, k$, lo que ocurre si y solo si su proyección sobre $Q$ visita infinitas veces cada $F_i$. Por lo tanto $\mathcal{L}(\mathcal{B}) = \mathcal{L}(\mathcal{G})$, y $\mathcal{B}$ tiene a lo sumo $k$ veces más estados que $\mathcal{G}$. Como en la construcción de \citet{gpvw}, el GBA tiene tantos conjuntos de aceptación como la cantidad de subfórmulas $\until$ de la fórmula, el NBA resultante sigue teniendo $2^{O(|\varphi|)}$ estados.
+
+\subsection{Model checking} \label{sec:modelchecking}
 
 \newcommand{\Bn}{\mathcal{B}_{\neg\varphi}}
 
-El procedimiento estándar para verificar que un sistema $M$ satisface una propiedad LTL $\varphi$ consiste en construir un autómata de Büchi $\Bn$ para la negación de la propiedad y verificar que el producto sincrónico entre $M$ y $\Bn$ es vacío \citep{vardiWolper}. $\Bn$ acepta \textit{exactamente todas} las trazas que violan la propiedad, y $M \models \varphi$ si y solo si ninguna traza de $M$ es aceptada por $\Bn$.
+El procedimiento estándar para verificar que un sistema $M$ satisface una propiedad LTL $\varphi$ consiste en construir, con el procedimiento de la sección anterior, un autómata de Büchi $\Bn$ para la negación de la propiedad y verificar que el producto sincrónico entre $M$ y $\Bn$ es vacío \citep{vardiWolper}. $\Bn$ acepta \textit{exactamente todas} las trazas que violan la propiedad, y $M \models \varphi$ si y solo si ninguna traza de $M$ es aceptada por $\Bn$.
 
-En nuestro contexto, sin embargo, hay una diferencia entre el modelo y el autómata: las trazas de un LTS son palabras sobre su alfabeto de acciones $A$, mientras que $\Bn$ lee palabras sobre $\Sigma = 2^{AP}$. \citet{fluents} resuelven esto sin extender el modelo de LTSs ni agregar a la herramienta una operación de producto sincrónico. El valor de los fluents, el producto y el autómata se codifican mediante LTSs, y el producto se obtiene con la composición paralela ya existente. Para ello tratan a cada valuación $x \in \Sigma$ como una acción más, que suponemos distinta de todas las acciones de $\mathit{Act}$.
+En nuestro contexto, sin embargo, hay una diferencia entre el modelo y el autómata: las trazas de un LTS son palabras sobre su alfabeto de acciones $A$, mientras que $\Bn$ lee palabras sobre $\Sigma = 2^{AP}$. \citet{fluents} resuelven esto sin extender el modelo de LTS. El valor de los fluents, el producto y el autómata se codifican mediante LTSs, y el producto se obtiene con la composición paralela ya existente. Para ello tratan a cada valuación $x \in \Sigma$ como una acción más, que suponemos distinta de todas las acciones de $\mathit{Act}$.
 
-En el resto de esta sección, $M = (S, A, \Delta, s_0)$ es un LTS, posiblemente obtenido como composición $M_1 \parallel \dots \parallel M_m$ de varios componentes, y $AP = \{Fl_1, \dots, Fl_n\}$ es un conjunto de fluents cuyas acciones iniciadoras y terminadoras pertenecen a $A$. Por ahora suponemos que $M$ no tiene transiciones $\tau$.
+En el resto de esta sección, $M = (S, A, \Delta, s_0)$ es un LTS, y $AP = \{Fl_1, \dots, Fl_n\}$ es un conjunto de fluents cuyas acciones iniciadoras y terminadoras pertenecen a $A$. Por ahora suponemos que $M$ no tiene transiciones $\tau$.
 
 \paragraph{Autómatas de fluents.} El primer paso es agregar a cada estado del sistema la información sobre qué fluents valen en él. Para eso se construye, por cada fluent, un LTS de dos estados que registra su valor y lo expone mediante autotransiciones etiquetadas con las valuaciones compatibles con ese valor.
 
@@ -65,9 +97,9 @@ cada estado alcanzable tiene exactamente una autotransición etiquetada con una 
 \]
 Las acciones de $A$ sincronizan al sistema, a los autómatas de fluents que las tienen en su alfabeto y al sincronizador, que pasa a $p_1$; el autómata de Büchi no participa, porque $A$ no está en su alfabeto. Desde $p_1$, la única transición posible es sobre una valuación $x \in \Sigma$, que pertenece al alfabeto de todos los autómatas de fluents, del sincronizador y de $\Bn$, y por lo tanto requiere que todos la acepten. Los autómatas de fluents sólo aceptan la valuación correspondiente a los valores actuales de los fluents, de modo que el autómata de Büchi se ve obligado a dar un paso leyendo exactamente la valuación del estado al que llegó el sistema. Así, toda ejecución infinita de $M_{FB}$ tiene la forma
 \[
-	(\dots, p_0, q_0) \xrightarrow{a_0} (\dots, p_1, q_0) \xrightarrow{\pi^0} (\dots, p_0, q_1) \xrightarrow{a_1} (\dots, p_1, q_1) \xrightarrow{\pi^1} (\dots, p_0, q_2) \xrightarrow{a_2} \cdots
+	(\dots, p_0, q_0) \xrightarrow{a_0} (\dots, p_1, q_0) \xrightarrow{\pi_0} (\dots, p_0, q_1) \xrightarrow{a_1} (\dots, p_1, q_1) \xrightarrow{\pi_1} (\dots, p_0, q_2) \xrightarrow{a_2} \cdots
 \]
-donde $a_0 a_1 a_2 \dots$ es una traza de $M$, $\pi = \pi^0 \pi^1 \pi^2 \dots$ es la traza de valuaciones que induce y $q_0 q_1 q_2 \dots$ es una ejecución de $\Bn$ sobre $\pi$. Si el autómata no tiene una transición para la valuación actual, la composición se bloquea y esa rama no se continúa. En consecuencia, $M_{FB}$ tiene una ejecución infinita que visita infinitas veces estados marcados con $@B$ si y solo si alguna traza de $M$ induce una traza de valuaciones aceptada por $\Bn$, es decir,
+donde $a_0 a_1 a_2 \dots$ es una traza de $M$, $\pi = \pi_0 \pi_1 \pi_2 \dots$ es la traza de valuaciones que induce y $q_0 q_1 q_2 \dots$ es una ejecución de $\Bn$ sobre $\pi$. Si el autómata no tiene una transición para la valuación actual, la composición se bloquea y esa rama no se continúa. En consecuencia, $M_{FB}$ tiene una ejecución infinita que visita infinitas veces estados marcados con $@B$ si y solo si alguna traza de $M$ induce una traza de valuaciones aceptada por $\Bn$, es decir,
 \[
 	M \models \varphi \iff \mathcal{L}(M_{FB}) = \emptyset.
 \]
@@ -98,37 +130,6 @@ La primera regla sincroniza las acciones comunes, como la composición paralela 
 \paragraph{Búsqueda de contraejemplos.} Finalmente, se verifica que el lenguaje de la composición del sistema con el tester sea vacío. El lenguaje de un autómata de Büchi es no vacío si y solo si existe una componente fuertemente conexa alcanzable desde el estado inicial que contiene un estado de aceptación. \citet{fluents} la buscan con el algoritmo de Tarjan para calcular componentes fuertemente conexas; otra alternativa es una búsqueda en profundidad anidada \citep{nestedDFS}. En ambos casos el costo es lineal en el tamaño de la composición, que no se construye de antemano sino que se explora \textit{on-the-fly}, generando los estados a medida que la búsqueda los visita.
 
 Si se encuentra un ciclo de aceptación, el camino desde el estado inicial hasta él junto con el ciclo mismo determinan un contraejemplo con forma de lazo, $u \cdot v^\omega$: una secuencia finita de acciones $u$ seguida de una secuencia $v$ que se repite infinitamente, que es una traza de $M$ que viola $\varphi$. Si no existe tal ciclo, $M \models \varphi$. Como la composición puede tener hasta $|M| \cdot |B_A|$ estados, el tamaño del autómata generado a partir de la fórmula tiene un impacto directo en la eficiencia del model checking.
-
-\subsection{Construcción del autómata: de LTL a GBA y de GBA a NBA}
-
-Los algoritmos de traducción de LTL a autómatas no suelen producir directamente un NBA, sino un autómata de Büchi \textit{generalizado}, cuya condición de aceptación está formada por varios conjuntos de estados.
-
-\begin{definition}[Autómata de Büchi generalizado \citep{gpvw}]
-	Un autómata de Büchi generalizado (GBA) es una tupla $\mathcal{G} = (Q, \Sigma, \delta, q_0, \mathcal{F})$ donde $Q$, $\Sigma$, $\delta$ y $q_0$ son como en un NBA y $\mathcal{F} = \{F_1, \dots, F_k\} \subseteq 2^Q$ es un conjunto de conjuntos de aceptación. Las ejecuciones se definen igual que para un NBA, y una ejecución $\sigma$ es de aceptación si $\mathit{inf}(\sigma) \cap F_j \neq \emptyset$ para todo $1 \leq j \leq k$, es decir, si visita infinitas veces cada uno de los conjuntos de aceptación.
-\end{definition}
-
-Un NBA es entonces un GBA con un único conjunto de aceptación, y un GBA sin conjuntos de aceptación ($k = 0$) es equivalente a un NBA en el que todos los estados son de aceptación.
-
-MTSA utiliza el algoritmo de tableau de \citet{gpvw} para generar, a partir de una fórmula LTL $\varphi$, un GBA de tamaño $O(2^{|\varphi|})$ con un lenguaje equivalente.
-
-Para obtener un NBA a partir del GBA se utiliza una construcción estándar de \textit{desgeneralización}. La idea es agregar a cada estado un contador que indica cuál es el próximo conjunto de aceptación que se espera visitar. El contador avanza cuando se visita ese conjunto, y una ejecución es de aceptación si el contador da la vuelta infinitas veces.
-
-\begin{definition}[Desgeneralización]
-	Sea $\mathcal{G} = (Q, \Sigma, \delta, q_0, \{F_1, \dots, F_k\})$ un GBA con $k \geq 1$. El NBA $\mathcal{B} = (Q', \Sigma, \delta', q_0', F')$ se define como:
-	\begin{itemize}
-		\item $Q' = Q \times \{1, \dots, k\}$ y $q_0' = (q_0, 1)$
-		\item $\big((q, i), \sigma, (q', j)\big) \in \delta'$ si y solo si $(q, \sigma, q') \in \delta$ y
-		\[
-			j = \begin{cases}
-				(i \bmod k) + 1 & \text{si } q \in F_i \\
-				i & \text{si no}
-			\end{cases}
-		\]
-		\item $F' = F_1 \times \{1\}$
-	\end{itemize}
-\end{definition}
-
-Una ejecución de $\mathcal{B}$ visita infinitas veces $F_1 \times \{1\}$ si y solo si el contador recorre infinitas veces todos los valores $1, \dots, k$, lo que ocurre si y solo si su proyección sobre $Q$ visita infinitas veces cada $F_i$. Por lo tanto $\mathcal{L}(\mathcal{B}) = \mathcal{L}(\mathcal{G})$, y $\mathcal{B}$ tiene a lo sumo $k$ veces más estados que $\mathcal{G}$. Como en la construcción de \citet{gpvw}, el GBA tiene tantos conjuntos de aceptación como la cantidad de subfórmulas $\until$ de la fórmula, el NBA resultante sigue teniendo $2^{O(|\varphi|)}$ estados.
 
 En resumen, para verificar que un LTS $M$ satisface una fórmula $\varphi$ se recorre la siguiente cadena:
 \[
